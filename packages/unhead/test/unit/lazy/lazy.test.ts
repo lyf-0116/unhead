@@ -104,6 +104,21 @@ describe('lazy head createHead', () => {
     }
   })
 
+  it('composes a client-only title template layer into the hydrated title', async () => {
+    const dom = ssrDom({ titleTemplate: '%s · Acme' }, { title: 'iPhone' })
+    const { document } = dom.window
+    expect(document.title).toBe('iPhone · Acme')
+    const head = createLazyHead({ document })
+    head.push({ titleTemplate: '%s · Acme' })
+    head.push({ title: 'iPhone' })
+    head.finishHydration()
+    // a component only mounted on the client adds its layer before the load
+    head.push({ titleTemplate: '%s · 商品' })
+    await head.load()
+    await vi.waitFor(() => expect(document.title).toBe('iPhone · 商品 · Acme'))
+    dom.window.close()
+  })
+
   it.each(['dispose', 'patch'] as const)('cleans up an SSR stylesheet first registered after the DOM rendered: %s', async (operation) => {
     const layout: ResolvableHead = { link: [{ rel: 'stylesheet', href: '/layout.css' }] }
     const page: ResolvableHead = { link: [{ rel: 'stylesheet', href: '/old.css' }] }

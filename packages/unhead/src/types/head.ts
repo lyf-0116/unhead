@@ -348,7 +348,7 @@ export interface Unhead<Input = ResolvableHead, RenderResult = unknown> {
   /**
    * @internal
    */
-  _titleTemplate?: string
+  _titleTemplate?: (title?: string) => string | null | undefined
   /**
    * Per-response state for shell rendering and streamed body tags.
    *

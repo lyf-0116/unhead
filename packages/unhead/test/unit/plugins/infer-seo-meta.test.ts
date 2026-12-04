@@ -363,6 +363,28 @@ describe('inferSeoMetaPlugin', () => {
     expect(result.headTags).toContain('<meta name="description" content="Description.">')
     expect(result.headTags).toContain('<meta name="theme-color" content="#007ed4">')
   })
+  it('infers og:title from layered title templates applied once', async () => {
+    const head = createHead({
+      disableDefaults: true,
+      plugins: [
+        InferSeoMetaPlugin(),
+        TemplateParamsPlugin,
+      ],
+    })
+    head.push({
+      titleTemplate: '%s · Acme',
+    })
+    head.push({
+      titleTemplate: '%s · 商品',
+    })
+    head.push({
+      title: 'iPhone',
+    })
+
+    const result = renderSSRHead(head)
+    expect(result.headTags).toContain('<title>iPhone · 商品 · Acme</title>')
+    expect(result.headTags).toContain('<meta property="og:title" data-infer="" content="iPhone · 商品 · Acme">')
+  })
   it('template params Nuxt SEO #416', async () => {
     const head = createHead({
       disableDefaults: true,

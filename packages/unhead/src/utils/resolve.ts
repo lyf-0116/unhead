@@ -112,30 +112,56 @@ export function dedupeTags(ctx: ResolveTagsContext, contentKey?: (tag: HeadTag) 
   return hasFlatMeta
 }
 
+// titleTemplate stores its function in textContent, which is typed for strings
+const applyTitleTemplate = (template: HeadTag['textContent'] | ((title?: string | null) => any), title?: string | null) =>
+  typeof template === 'function' ? template(title) : String(template).replace('%s', title || '')
+
 export function resolveTitleTemplate(ctx: ResolveTagsContext, head: Unhead<any>, adoption = false): void {
   const title = ctx.tagMap.get('title')
-  const tpl = ctx.tagMap.get('titleTemplate')
   head._title = title?.textContent
   head._titleSafe = title?._safe
-  if (!tpl)
+  // Templates survive dedupe as one layer per entry, ordered parent-first. A null
+  // template resets the chain, dropping every layer registered before it.
+  let chain: HeadTag['textContent'][] | undefined
+  let tplTag: HeadTag | undefined
+  for (const [key, tag] of ctx.tagMap) {
+    if (tag.tag !== 'titleTemplate')
+      continue
+    ctx.tagMap.delete(key)
+    tplTag = tag
+    if (tag.textContent == null)
+      chain = undefined
+    else if (tag.textContent)
+      (chain ||= []).push(tag.textContent)
+  }
+  if (!chain?.length) {
+    head._titleTemplate = undefined
     return
-  const fn = tpl.textContent
-  head._titleTemplate = fn
-  if (!fn)
-    return
-  // Adoption only needs title ownership. Retired callbacks may reference disposed state.
-  let v = (typeof __UNHEAD_LAZY_RENDERER__ === 'undefined' || __UNHEAD_LAZY_RENDERER__) && adoption
+  }
+  // Compose the layers child-first into a single template function, so consumers
+  // such as inferSeoMetaPlugin can apply the whole chain to the raw title.
+  const templates = chain
+  const template = (title?: string | null) => {
+    let v = applyTitleTemplate(templates[templates.length - 1], title)
+    for (let i = templates.length - 2; i >= 0 && v != null; i--)
+      v = applyTitleTemplate(templates[i], v)
+    return v
+  }
+  head._titleTemplate = template
+  // The composed title only lands on the title tag: head._title keeps the raw
+  // title so templateParams' %pageTitle% doesn't apply the chain a second time.
+  // During adoption a function template may come from a retired snapshot and
+  // reference disposed state, so only string-only chains are composed there;
+  // the server-rendered title stands until the live render recomputes the chain.
+  const v = adoption && templates.some(t => typeof t === 'function')
     ? head.resolvedOptions.document?.title
-    // @ts-expect-error titleTemplate can store a function in textContent
-    : typeof fn === 'function' ? fn(title?.textContent) : fn
-  if (typeof v === 'string' && !head.plugins.has('template-params'))
-    v = v.replace('%s', title?.textContent || '')
+    : applyTitleTemplate(template, title?.textContent)
   if (title) {
     v === null ? ctx.tagMap.delete('title') : ctx.tagMap.set('title', { ...title, textContent: v })
   }
   else {
     // create a new object instead of mutating the cached tpl tag
-    ctx.tagMap.set('titleTemplate', { ...tpl, tag: 'title', textContent: v })
+    ctx.tagMap.set('title', { ...tplTag!, tag: 'title', textContent: v })
   }
 }
 
@@ -258,7 +284,7 @@ export function resolveTags(head: Unhead<any>, options?: ResolveTagsOptions, ado
   if (!skipSsrCache && hasTagMutatingHooks(hooks))
     cloneTagsInPlace(ctx.tags)
   const hasFlatMeta = dedupeTags(ctx, head.resolvedOptions._contentKey?.())
-  resolveTitleTemplate(ctx, head, lazyRenderer && adoption)
+  resolveTitleTemplate(ctx, head, adoption)
   valuesToTags(ctx, hasFlatMeta)
   callHook(head, 'tags:beforeResolve', ctx)
   callHook(head, 'tags:resolve', ctx)

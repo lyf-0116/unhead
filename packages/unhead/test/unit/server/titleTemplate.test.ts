@@ -66,6 +66,65 @@ describe('titleTemplate', () => {
     )
   })
 
+  it('layered title templates chain parent-first', async () => {
+    const head = createServerHeadWithContext()
+    head.push({
+      titleTemplate: '%s · Acme',
+    })
+    head.push({
+      titleTemplate: '%s · 商品',
+    })
+    head.push({
+      title: 'iPhone',
+    })
+    const { headTags } = renderSSRHead(head)
+    expect(headTags).toMatchInlineSnapshot(
+      `"<title>iPhone · 商品 · Acme</title>"`,
+    )
+    // the raw title is kept for templateParams' %pageTitle%
+    expect(head._title).toBe('iPhone')
+    // the composed chain stays callable for inferSeoMetaPlugin
+    expect(head._titleTemplate).toBeTypeOf('function')
+    expect(head._titleTemplate!('test')).toBe('test · 商品 · Acme')
+  })
+
+  it('layered function title templates chain parent-first', async () => {
+    const head = createServerHeadWithContext()
+    head.push({
+      titleTemplate: (title?: string) => title ? `${title} | Site` : 'Site',
+    })
+    head.push({
+      titleTemplate: (title?: string) => title ? `${title} ~ Section` : 'Section',
+    })
+    head.push({
+      title: 'Page',
+    })
+    const { headTags } = renderSSRHead(head)
+    expect(headTags).toMatchInlineSnapshot(
+      `"<title>Page ~ Section | Site</title>"`,
+    )
+  })
+
+  it('null title template resets the layer chain', async () => {
+    const head = createServerHeadWithContext()
+    head.push({
+      titleTemplate: '%s · Acme',
+    })
+    head.push({
+      titleTemplate: null,
+    })
+    head.push({
+      titleTemplate: '%s · 商品',
+    })
+    head.push({
+      title: 'iPhone',
+    })
+    const { headTags } = renderSSRHead(head)
+    expect(headTags).toMatchInlineSnapshot(
+      `"<title>iPhone · 商品</title>"`,
+    )
+  })
+
   it('null fn return', async () => {
     const head = createServerHeadWithContext()
     head.push({

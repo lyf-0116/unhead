@@ -11,6 +11,10 @@ export function isMetaArrayDupeKey(v: string) {
 
 export function dedupeKey<T extends HeadTag>(tag: T, skipContent?: boolean): string | undefined {
   const { props, tag: t, key } = tag
+  // title templates layer: each entry keeps its own template, ordered parent-first
+  // by resolve position, so resolveTitleTemplate can chain them
+  if (t === 'titleTemplate')
+    return `titleTemplate:${tag._p ?? 0}`
   if (UniqueTags.has(t))
     return t
   // semantic link singletons; must win over an explicit `key`

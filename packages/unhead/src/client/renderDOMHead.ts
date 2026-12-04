@@ -201,7 +201,10 @@ function _renderDOMHead<T extends Unhead<any>>(head: T, options: RenderDomHeadOp
         dupeKeyCounter[tag._d] = count + 1
       tags.push(ctx)
       if (tag.tag === 'title') {
-        if (!adoption)
+        // adoption reuses the server element only when the resolved chain still
+        // matches it; otherwise the client title is written back. The restore
+        // baseline (renderState._t) stays the server-rendered title either way.
+        if (!adoption || dom.title !== tag.textContent)
           dom.title = tag.textContent as string
         track('title:', () => dom.title = renderState._t, true)
         continue

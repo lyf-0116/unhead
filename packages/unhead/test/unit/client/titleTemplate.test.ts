@@ -99,6 +99,27 @@ describe('titleTemplate', () => {
     expect(dom.window.document.title).toMatchInlineSnapshot(`""`)
   })
 
+  it('layered title templates chain parent-first', async () => {
+    const dom = useDom()
+    const head = createClientHeadWithContext({
+      document: dom.window.document,
+    })
+    head.push({
+      titleTemplate: '%s · Acme',
+    })
+    head.push({
+      titleTemplate: '%s · 商品',
+    })
+    const page = head.push({
+      title: 'iPhone',
+    })
+    renderDOMHead(head, { document: dom.window.document })
+    expect(dom.window.document.title).toMatchInlineSnapshot(`"iPhone · 商品 · Acme"`)
+    page.dispose()
+    renderDOMHead(head, { document: dom.window.document })
+    expect(dom.window.document.title).toMatchInlineSnapshot(`"· 商品 · Acme"`)
+  })
+
   it('null fn return', async () => {
     const dom = useDom()
     const head = createClientHeadWithContext({
