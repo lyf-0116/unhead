@@ -1,13 +1,12 @@
 import type { HeadEntry, HeadTag, Unhead } from '../types'
 import { callHook } from './callHook'
-import { hasContent, isJsonScriptType, UsesMergeStrategy, ValidHeadTags } from './const'
-import { dedupeKey, hashTag, isMetaArrayDupeKey } from './dedupe'
+import { hasContent, isJsonScriptType, RawTextContentTags, UsesMergeStrategy, ValidHeadTags } from './const'
+import { dedupeKey, escapeRawTextClosingTag, hashTag, isMetaArrayDupeKey } from './dedupe'
 import { cloneTagProps, normalizeEntryToTags } from './normalize'
 
 declare const __UNHEAD_LAZY_RENDERER__: boolean
 
 const LT_RE = /</g
-const SCRIPT_END_RE = /<\/script/g
 
 // @ts-expect-error untyped
 const sortTags = (a: HeadTag, b: HeadTag) => a._w === b._w ? a._p - b._p : a._w - b._w
@@ -157,17 +156,17 @@ function sanitizeTagsInPlace(tags: HeadTag[], ssr = false): HeadTag[] {
       if (!hasContent(props.content) && !props['http-equiv'] && !props.charset)
         continue
     }
-    if (tag === 'script' && (innerHTML || t.textContent)) {
+    if (RawTextContentTags.has(tag) && (innerHTML || t.textContent)) {
       const isJsonLike = isJsonScriptType(String(props.type))
-      const escape = (content: unknown): unknown => isJsonLike
+      const escapeContent = (content: unknown): unknown => isJsonLike
         ? (typeof content === 'string' ? content : JSON.stringify(content)).replace(LT_RE, '\\u003C')
-        : typeof content === 'string' ? content.replace(SCRIPT_END_RE, '<\\/script') : content
+        : typeof content === 'string' ? escapeRawTextClosingTag(tag, content) : content
       // copy-on-write: resolved tags may be shared with the entry cache
       t = { ...t }
       if (innerHTML)
-        t.innerHTML = escape(innerHTML) as typeof innerHTML
+        t.innerHTML = escapeContent(innerHTML) as typeof innerHTML
       if (t.textContent)
-        t.textContent = escape(t.textContent) as typeof t.textContent
+        t.textContent = escapeContent(t.textContent) as typeof t.textContent
       if (t._d || !ssr)
         t._d = dedupeKey(t)
     }

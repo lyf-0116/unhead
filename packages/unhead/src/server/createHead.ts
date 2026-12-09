@@ -1,7 +1,7 @@
 import type { HookableCore } from 'hookable'
 import type { CreateServerHeadOptions, HeadTag, PropResolver, ResolvableHead, ServerHeadHooks, SSRHeadPayload, Unhead } from '../types'
 import { createUnhead } from '../unhead'
-import { TagsWithInnerContent, UniqueTags } from '../utils/const'
+import { isJsonScriptType, TagsWithInnerContent, UniqueTags } from '../utils/const'
 import { dedupeKey, hashTag } from '../utils/dedupe'
 import { createHooks } from '../utils/hooks'
 import { normalizeEntryToTags } from '../utils/normalize'
@@ -75,10 +75,20 @@ const createContentKey: NonNullable<CreateServerHeadOptions['_contentKey']> = ()
     if (!content)
       return
     const c = String(content)
+    // Executable inline scripts and styles are owned by their mounting layer
+    // (layout / page / card): identical snippets registered by different entries
+    // are separate tags and must each survive SSR, while repeats inside one batch
+    // still collapse. JSON data blocks (importmap / application/json /
+    // speculationrules) keep a global content identity: identical import maps are
+    // duplicates and distinct maps are merged by the browser.
+    const jsonDataBlock = tag.tag === 'script' && isJsonScriptType(String(tag.props.type || ''))
+    const scopedContent = jsonDataBlock
+      ? c
+      : `${tag._p === undefined ? 0 : tag._p >> 10}\0${c}`
     const m = byTag[tag.tag] ||= new Map()
-    let k = m.get(c)
+    let k = m.get(scopedContent)
     if (k === undefined)
-      m.set(c, k = `\0${id++}`)
+      m.set(scopedContent, k = `\0${id++}`)
     return k
   }
 }

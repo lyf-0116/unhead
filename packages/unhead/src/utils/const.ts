@@ -1,6 +1,11 @@
 export const SelfClosingTags = /* @__PURE__ */ new Set(['meta', 'link', 'base'])
 export const DupeableTags = /* @__PURE__ */ new Set(['link', 'style', 'script', 'noscript'])
 export const TagsWithInnerContent = /* @__PURE__ */ new Set(['title', 'titleTemplate', 'script', 'style', 'noscript'])
+
+// Raw-text elements whose parsed content is character data (no nested HTML parsing).
+// Their closing tag is escaped in SSR output and must use the same canonical form
+// when a content identity is reconstructed during DOM adoption.
+export const RawTextContentTags = /* @__PURE__ */ new Set(['script', 'style', 'noscript'])
 export const HasElementTags = /* @__PURE__ */ new Set(['base', 'meta', 'link', 'style', 'script', 'noscript'])
 export const ValidHeadTags = /* @__PURE__ */ new Set(['title', 'base', 'htmlAttrs', 'bodyAttrs', 'meta', 'link', 'style', 'script', 'noscript'])
 

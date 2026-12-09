@@ -9,6 +9,14 @@ export function isMetaArrayDupeKey(v: string) {
   return i !== -1 && META_ARRAYABLE_RE.test(v.slice(i + 1))
 }
 
+// Escapes a closing tag sequence inside raw-text element content (script/style/noscript).
+// The SSR serializer applies the same transform before writing the element, so a content
+// dedupe key computed from resolved tags matches the key reconstructed from the parsed
+// server-rendered element when the DOM renderer adopts it.
+export function escapeRawTextClosingTag(tag: string, content: string): string {
+  return content.replace(new RegExp(`</${tag}`, 'gi'), `<\\/${tag}`)
+}
+
 export function dedupeKey<T extends HeadTag>(tag: T, skipContent?: boolean): string | undefined {
   const { props, tag: t, key } = tag
   if (UniqueTags.has(t))

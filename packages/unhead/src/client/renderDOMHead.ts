@@ -1,7 +1,7 @@
 import type { DomBeforeRenderCtx, DomRenderTagContext, DomState, HeadRenderer, HeadTag, RenderDomHeadOptions, Unhead } from '../types'
 import { callHook } from '../utils/callHook'
-import { HasElementTags } from '../utils/const'
-import { dedupeKey, hashTag, isMetaArrayDupeKey } from '../utils/dedupe'
+import { HasElementTags, RawTextContentTags } from '../utils/const'
+import { dedupeKey, escapeRawTextClosingTag, hashTag, isMetaArrayDupeKey } from '../utils/dedupe'
 import { CLASS_SEPARATOR_RE, normalizeProps } from '../utils/normalize'
 import { resolveTags } from '../utils/resolve'
 
@@ -242,8 +242,15 @@ function _renderDOMHead<T extends Unhead<any>>(head: T, options: RenderDomHeadOp
         next.key = props['data-hid'] || undefined
         let dedupe = dedupeKey(next)
         if (!dedupe) {
-          if (props.innerHTML === undefined)
+          if (RawTextContentTags.has(elTag)) {
+            // Raw-text content is character data after parsing. Canonicalize the
+            // closing-tag escaping so this key equals the resolved tag's content id
+            // (computed after sanitization), even when the SSR output escaped it.
+            next.innerHTML = escapeRawTextClosingTag(elTag, el.textContent ?? '')
+          }
+          else if (props.innerHTML === undefined) {
             next.innerHTML = el.innerHTML
+          }
           dedupe = dedupeKey(next)
           // Only a content-based identity can appear after reading innerHTML.
           if (dedupe && !needsContentKey)
